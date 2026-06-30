@@ -1,0 +1,754 @@
+<!doctype html>
+<!-- 978TV Admin — hosted at Supabase Storage (public/download/admin.html) via deploy-admin.yml -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>978TV Admin</title>
+<style>
+  :root{
+    --blue:#1E5BFF; --cyan:#00D4FF; --bg:#0B0F1A; --panel:#121826; --card:#141C2F;
+    --border:#24314A; --text:#fff; --muted:#AAB3C5; --green:#22C55E; --red:#EF4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  a{color:var(--cyan)}
+  .wordmark{font-weight:800;font-size:22px;background:linear-gradient(90deg,var(--blue),var(--cyan));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  button{font:inherit;cursor:pointer;border:none;border-radius:8px;padding:8px 14px;color:#fff;
+    background:var(--card);border:1px solid var(--border)}
+  button.primary{background:linear-gradient(90deg,var(--blue),var(--cyan));border:none;font-weight:600}
+  button.danger{background:transparent;border:1px solid var(--red);color:#ff9b9b}
+  button:hover{filter:brightness(1.1)}
+  input,select,textarea{font:inherit;background:#0d1320;border:1px solid var(--border);color:#fff;border-radius:8px;padding:8px 10px}
+  textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+  input[type=checkbox]{width:18px;height:18px}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--border);background:var(--panel)}
+  header .spacer{flex:1}
+  .tabs{display:flex;gap:8px;padding:14px 22px 0}
+  .tab{background:transparent;border:1px solid var(--border)}
+  .tab.active{background:rgba(0,212,255,.15);border-color:var(--cyan);color:var(--cyan)}
+  main{padding:18px 22px;max-width:1200px}
+  table{width:100%;border-collapse:collapse;margin-top:12px;background:var(--panel);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);font-size:14px;vertical-align:middle}
+  th{color:var(--muted);font-weight:600;background:#0e1422}
+  code{background:#0d1320;padding:3px 8px;border-radius:6px;color:var(--cyan);font-size:13px}
+  .pill{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .ok{background:rgba(34,197,94,.15);color:var(--green)}
+  .bad{background:rgba(239,68,68,.15);color:#ff9b9b}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-top:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+  /* login */
+  #login{max-width:380px;margin:12vh auto;text-align:center}
+  #login .card{display:flex;flex-direction:column;gap:12px;text-align:left}
+  .hide{display:none!important}
+  .muted{color:var(--muted)}
+  .err{color:#ff9b9b;font-size:13px;min-height:16px}
+  .devices td{background:#0d1320}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
+  .modal-card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px;width:min(480px,92vw);display:flex;flex-direction:column;gap:12px}
+  .modal-card h3{margin:0}
+  .bulkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .selrow{background:rgba(0,212,255,.06)}
+  .catpick{display:flex;flex-wrap:wrap;gap:6px;max-height:168px;overflow:auto;padding:6px;border:1px solid var(--border);border-radius:10px;background:#0d1320}
+  .catchip{cursor:pointer;user-select:none;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:#161d2e;color:#cfd6e6;font-size:13px}
+  .catchip:hover{border-color:#3a465f}
+  .catchip.sel{background:rgba(0,212,255,.16);border-color:var(--accent2);color:#eaf6ff;font-weight:600}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="wordmark" style="font-size:34px;margin-bottom:6px">978TV</div>
+  <div class="muted" style="margin-bottom:16px">Admin</div>
+  <div class="card">
+    <label class="f">Email<input id="email" type="email" autocomplete="username" /></label>
+    <label class="f">Password<input id="password" type="password" autocomplete="current-password" /></label>
+    <button class="primary" onclick="doLogin()">Sign in</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header>
+    <span class="wordmark">978TV</span><span class="muted">Admin</span>
+    <span class="spacer"></span>
+    <span class="muted" id="who"></span>
+    <button onclick="doLogout()">Sign out</button>
+  </header>
+  <div class="tabs">
+    <button class="tab active" id="tab-accounts" onclick="showTab('accounts')">Accounts</button>
+    <button class="tab" id="tab-channels" onclick="showTab('channels')">Channels</button>
+    <button class="tab" id="tab-vod" onclick="showTab('vod')">Movies (VOD)</button>
+  </div>
+
+  <main id="view-accounts">
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">New account</div>
+      <div class="grid">
+        <label class="f">Label (customer)<input id="na-label" placeholder="John's TV" /></label>
+        <label class="f">Max devices<input id="na-max" type="number" value="1" min="1" /></label>
+        <label class="f">Expires (optional)<input id="na-exp" type="date" /></label>
+        <button class="primary" onclick="createAccount()">Create &amp; generate code</button>
+      </div>
+      <div class="err" id="na-err"></div>
+    </div>
+    <table id="accounts-tbl"><thead><tr>
+      <th>Code</th><th>Label</th><th>Devices</th><th>Expires</th><th>Status</th><th>Actions</th>
+    </tr></thead><tbody></tbody></table>
+  </main>
+
+  <main id="view-channels" class="hide">
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">Add channel</div>
+      <div class="grid">
+        <label class="f">Name<input id="nc-name" placeholder="Channel name" /></label>
+        <label class="f">Stream URL<input id="nc-url" placeholder="https://…/stream.m3u8" /></label>
+        <label class="f">Category<select id="nc-cat" onchange="onCatChange()"></select></label>
+        <label class="f hide" id="nc-newcat-wrap">New category<input id="nc-newcat" placeholder="New category name" /></label>
+        <label class="f">Logo URL<input id="nc-logo" placeholder="https://…/logo.png" /></label>
+        <button class="primary" onclick="createChannel()">Add</button>
+      </div>
+      <div class="err" id="nc-err"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">Add YouTube live channel</div>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <label class="f" style="flex:1;min-width:260px">Channel URL or @handle<input id="yt-url" placeholder="https://youtube.com/@channel   or   @channel" /></label>
+        <button onclick="ytFetch()">Fetch info</button>
+      </div>
+      <div id="yt-preview" class="hide" style="display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap">
+        <img id="yt-logo" alt="" style="width:48px;height:48px;border-radius:8px;background:#0d1320;object-fit:contain" />
+        <label class="f" style="flex:1;min-width:180px">Name<input id="yt-name" placeholder="Channel name" /></label>
+        <span id="yt-livestate" class="muted"></span>
+        <button class="primary" onclick="ytAdd()">Add to Featured</button>
+      </div>
+      <div class="err" id="yt-err"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">Bulk import playlist (M3U)</div>
+      <textarea id="bi-text" rows="6" placeholder="Paste an #EXTM3U playlist here…"></textarea>
+      <div class="grid" style="margin-top:10px">
+        <label class="f">…or load a file<input id="bi-file" type="file" accept=".m3u,.m3u8,text/plain" onchange="loadFile(this)" /></label>
+        <label class="f">…or fetch a URL<input id="bi-url" placeholder="https://…/playlist.m3u" /></label>
+        <button onclick="fetchUrl()">Fetch URL</button>
+        <label class="f">Default category<input id="bi-defcat" value="Imported" /></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px">
+        <input type="checkbox" id="bi-skipdup" checked /> Skip channels whose stream URL already exists
+      </label>
+      <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+        <button class="primary" onclick="bulkImport()">Import</button>
+        <span id="bi-status" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <span style="font-weight:600">Stream health</span>
+      <button class="primary" onclick="runCheck()">Check streams now</button>
+      <span id="rc-status" class="muted">ffprobes every channel and disables dead ones (runs in the background).</span>
+    </div>
+
+    <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="f-search" placeholder="Search name or category…" oninput="renderChannels()" style="flex:1;min-width:200px" />
+      <select id="f-cat" onchange="renderChannels()"><option value="">All categories</option></select>
+      <select id="f-status" onchange="renderChannels()">
+        <option value="">Any status</option>
+        <option value="active">Active only</option>
+        <option value="inactive">Inactive only</option>
+      </select>
+      <button onclick="clearFilters()">Clear filters</button>
+    </div>
+
+    <div style="margin-top:12px" class="muted" id="ch-summary"></div>
+
+    <div class="card bulkbar hide" id="bulk-bar">
+      <span id="bulk-count" style="font-weight:600"></span>
+      <button onclick="bulkSetActive(true)">Enable</button>
+      <button onclick="bulkSetActive(false)">Disable</button>
+      <input id="bulk-cat" list="cats-list" placeholder="Category…" style="width:160px" />
+      <button onclick="bulkAddCategory()">Add category</button>
+      <button onclick="bulkSetCategory()">Replace category</button>
+      <button class="danger" onclick="bulkDelete()">Delete selected</button>
+      <button onclick="clearSelection()">Clear</button>
+    </div>
+
+    <table id="channels-tbl"><thead><tr>
+      <th style="width:34px"><input type="checkbox" id="sel-all" onchange="toggleSelectAll(this.checked)"></th>
+      <th>#</th><th>Name</th><th>Category</th><th>Active</th><th>Actions</th>
+    </tr></thead><tbody></tbody></table>
+  </main>
+
+  <main id="view-vod" class="hide">
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">Bulk import movies / series (M3U)</div>
+      <textarea id="vbi-text" rows="6" placeholder="Paste an #EXTM3U VOD playlist (mp4/mkv links). group-title = show/collection."></textarea>
+      <div class="grid" style="margin-top:10px">
+        <label class="f">…or fetch a URL<input id="vbi-url" placeholder="https://…/movies.m3u" /></label>
+        <button onclick="vodFetchUrl()">Fetch URL</button>
+        <label class="f">Genre<input id="vbi-genre" value="Movies" /></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px">
+        <input type="checkbox" id="vbi-replace" /> Replace the whole library (delete existing items first)
+      </label>
+      <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
+        <button class="primary" onclick="vodImport()">Import</button>
+        <span id="vbi-status" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:10px">Add single item</div>
+      <div class="grid">
+        <label class="f">Collection (show / movie)<input id="va-col" placeholder="The Time Tunnel" /></label>
+        <label class="f">Title (episode / part)<input id="va-title" placeholder="Episode 01" /></label>
+        <label class="f">Stream URL<input id="va-url" placeholder="https://…/movie.mp4" /></label>
+        <label class="f">Poster URL<input id="va-poster" placeholder="https://…/poster.jpg" /></label>
+        <label class="f">Genre<input id="va-genre" value="Movies" /></label>
+        <button class="primary" onclick="vodAdd()">Add</button>
+      </div>
+      <div class="err" id="va-err"></div>
+    </div>
+
+    <div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="vf-search" placeholder="Search title or collection…" oninput="renderVod()" style="flex:1;min-width:200px" />
+      <span id="vod-summary" class="muted"></span>
+    </div>
+
+    <table id="vod-tbl"><thead><tr>
+      <th>Collection</th><th>Title</th><th>Genre</th><th style="width:90px">Actions</th>
+    </tr></thead><tbody></tbody></table>
+  </main>
+
+  <datalist id="cats-list"></datalist>
+
+  <div id="edit-modal" class="modal hide">
+    <div class="modal-card">
+      <h3>Edit channel</h3>
+      <label class="f">Name<input id="ed-name" /></label>
+      <label class="f">Stream URL<input id="ed-url" /></label>
+      <div class="f">
+        <span>Category <span class="muted" style="font-weight:400">(click to select one or more)</span></span>
+        <div id="ed-cats" class="catpick" onclick="onEdCatClick(event)"></div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <input id="ed-newcat" placeholder="Add a new category…" style="flex:1" />
+          <button type="button" onclick="addEdCat()">Add</button>
+        </div>
+      </div>
+      <label class="f">Logo URL<input id="ed-logo" /></label>
+      <label class="f">Number<input id="ed-number" type="number" /></label>
+      <div class="err" id="ed-err"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button onclick="closeEdit()">Cancel</button>
+        <button class="primary" onclick="saveEdit()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://fugelmpdsamsjduosoks.supabase.co";
+const PUBLISHABLE_KEY = "sb_publishable_lhzKwuyhAf9yUPjMp_OCvA_F9czDBk-";
+const sb = supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY);
+let CHANNELS = [], SELECTED = new Set(), editId = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => (s ?? "").toString().replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// A channel's category field may hold several categories joined by ';'
+const splitCats = (s) => (s ?? "").split(';').map(x=>x.trim()).filter(Boolean);
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}) : "No expiry";
+
+async function init(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session){ showApp(session); } else { $("login").classList.remove("hide"); $("app").classList.add("hide"); }
+}
+async function doLogin(){
+  $("loginErr").textContent = "";
+  const email = $("email").value.trim(), password = $("password").value;
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if(error){ $("loginErr").textContent = error.message; return; }
+  showApp(data.session);
+}
+async function doLogout(){ await sb.auth.signOut(); location.reload(); }
+function showApp(session){
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  $("who").textContent = session.user.email;
+  loadAccounts(); loadChannels();
+}
+function showTab(t){
+  for(const x of ["accounts","channels","vod"]){
+    $("tab-"+x).classList.toggle("active", x===t);
+    $("view-"+x).classList.toggle("hide", x!==t);
+  }
+  if(t==="vod" && !VOD_LOADED){ VOD_LOADED = true; loadVod(); }
+}
+
+/* ---------- VOD (Movies & Series) ---------- */
+let VOD = [], VOD_LOADED = false;
+async function loadVod(){
+  const { data, error } = await sb.from("vod_items").select("*").order("collection").order("sort_order");
+  if(error){ alert("Load VOD: "+error.message); return; }
+  VOD = data || []; renderVod();
+}
+function renderVod(){
+  const q = ($("vf-search").value||"").toLowerCase();
+  const rows = VOD.filter(v => !q || (v.title+" "+v.collection).toLowerCase().includes(q));
+  const tb = $("vod-tbl").querySelector("tbody"); tb.innerHTML = "";
+  rows.slice(0,500).forEach(v => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${esc(v.collection)}</td><td>${esc(v.title)}</td><td>${esc(v.genre)}</td>`
+      + `<td><button class="danger" onclick="vodDelete('${v.id}')">Delete</button></td>`;
+    tb.appendChild(tr);
+  });
+  const cols = new Set(VOD.map(v=>v.collection));
+  $("vod-summary").textContent = `${VOD.length} items in ${cols.size} collections`
+    + (rows.length>500 ? " (showing first 500)" : "");
+}
+// Parse a VOD M3U: group-title = collection, name = title, tvg-logo = poster.
+function parseVodM3u(text, genre){
+  const items = []; let pend = null; const ord = {};
+  for(const raw of text.split(/\r?\n/)){
+    const l = raw.trim(); if(!l) continue;
+    if(l.startsWith("#EXTINF")){
+      const logo = (l.match(/tvg-logo="([^"]*)"/)||[])[1] || "";
+      const grp  = (l.match(/group-title="([^"]*)"/)||[])[1] || "Movies";
+      const m = l.match(/",\s*(.+)$/);            // title after the group-title quote
+      const title = (m ? m[1] : l.split(",").pop()).trim() || "Untitled";
+      pend = { collection: grp, title, poster_url: logo || null };
+    } else if(!l.startsWith("#") && pend){
+      ord[pend.collection] = (ord[pend.collection]||0) + 1;
+      pend.stream_url = l; pend.genre = genre; pend.sort_order = ord[pend.collection]; pend.is_active = true;
+      items.push(pend); pend = null;
+    }
+  }
+  return items;
+}
+async function vodFetchUrl(){
+  const url = $("vbi-url").value.trim(); if(!url) return;
+  $("vbi-status").textContent = "Fetching…";
+  try { const r = await fetch(url); $("vbi-text").value = await r.text(); $("vbi-status").textContent = "Fetched — review then Import."; }
+  catch(e){ $("vbi-status").textContent = "Fetch blocked (CORS). Open the URL and paste the text instead."; }
+}
+async function vodImport(){
+  const st = $("vbi-status");
+  const text = $("vbi-text").value.trim();
+  if(!text){ st.textContent = "Paste or fetch a playlist first."; return; }
+  const items = parseVodM3u(text, $("vbi-genre").value.trim() || "Movies");
+  if(!items.length){ st.textContent = "No items found in that playlist."; return; }
+  if($("vbi-replace").checked){
+    if(!confirm(`Replace the whole library? This deletes all ${VOD.length} existing items.`)) return;
+    const { error } = await sb.from("vod_items").delete().neq("id","00000000-0000-0000-0000-000000000000");
+    if(error){ st.textContent = "Delete failed: "+error.message; return; }
+  }
+  let done = 0;
+  for(let i=0;i<items.length;i+=200){
+    const { error } = await sb.from("vod_items").insert(items.slice(i,i+200));
+    if(error){ st.textContent = "Error: "+error.message; return; }
+    done += Math.min(200, items.length-i); st.textContent = `Imported ${done}/${items.length}…`;
+  }
+  st.textContent = `Imported ${items.length} items.`;
+  loadVod();
+}
+async function vodAdd(){
+  const r = { collection: $("va-col").value.trim() || "Movies", title: $("va-title").value.trim(),
+    stream_url: $("va-url").value.trim(), poster_url: $("va-poster").value.trim() || null,
+    genre: $("va-genre").value.trim() || "Movies", sort_order: 1, is_active: true };
+  if(!r.title || !r.stream_url){ $("va-err").textContent = "Title and stream URL are required."; return; }
+  const { error } = await sb.from("vod_items").insert([r]);
+  if(error){ $("va-err").textContent = error.message; return; }
+  $("va-err").textContent = ""; $("va-title").value = ""; $("va-url").value = ""; $("va-poster").value = "";
+  loadVod();
+}
+async function vodDelete(id){
+  if(!confirm("Delete this item?")) return;
+  const { error } = await sb.from("vod_items").delete().eq("id", id);
+  if(error){ alert(error.message); return; }
+  VOD = VOD.filter(v => v.id !== id); renderVod();
+}
+
+/* ---------- Accounts ---------- */
+async function loadAccounts(){
+  const [{ data:accounts, error:e1 }, { data:devices, error:e2 }] = await Promise.all([
+    sb.from("accounts").select("*").order("created_at",{ascending:false}),
+    sb.from("devices").select("id,account_id,device_name,android_id,last_seen"),
+  ]);
+  if(e1){ alert("Load accounts: "+e1.message); return; }
+  const byAcct = {};
+  (devices||[]).forEach(d => (byAcct[d.account_id] ||= []).push(d));
+  const tb = $("accounts-tbl").querySelector("tbody"); tb.innerHTML = "";
+  (accounts||[]).forEach(a => {
+    const devs = byAcct[a.id] || [];
+    const expired = a.expires_at && new Date(a.expires_at) < new Date();
+    const status = !a.is_active ? '<span class="pill bad">Suspended</span>'
+      : expired ? '<span class="pill bad">Expired</span>' : '<span class="pill ok">Active</span>';
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><code>${esc(a.activation_code)}</code></td>
+      <td>${esc(a.label)||'<span class="muted">—</span>'}</td>
+      <td>${devs.length} / <input type="number" min="1" value="${a.max_devices}" style="width:60px" id="max-${a.id}"></td>
+      <td><input type="date" id="exp-${a.id}" value="${a.expires_at? new Date(a.expires_at).toISOString().slice(0,10):''}"></td>
+      <td>${status}</td>
+      <td class="row-actions">
+        <button class="primary" onclick="saveAccount('${a.id}')">Save</button>
+        <button onclick="toggleAccount('${a.id}', ${a.is_active})">${a.is_active?'Suspend':'Activate'}</button>
+        <button onclick="toggleDevices('${a.id}')">Devices (${devs.length})</button>
+        <button class="danger" onclick="deleteAccount('${a.id}')">Delete</button>
+      </td>`;
+    tb.appendChild(tr);
+    const dtr = document.createElement("tr"); dtr.id = "devrow-"+a.id; dtr.className="devices hide";
+    dtr.innerHTML = `<td colspan="6">${ devs.length? devs.map(d=>
+      `<div style="display:flex;gap:10px;align-items:center;padding:4px 0">
+         <span>${esc(d.device_name)||'device'}</span>
+         <code>${esc(d.android_id)}</code>
+         <span class="muted">last seen ${d.last_seen? fmtDate(d.last_seen):'—'}</span>
+         <button class="danger" onclick="revokeDevice('${d.id}')">Revoke</button>
+       </div>`).join('') : '<span class="muted">No devices bound.</span>' }</td>`;
+    tb.appendChild(dtr);
+  });
+}
+function toggleDevices(id){ $("devrow-"+id).classList.toggle("hide"); }
+async function createAccount(){
+  $("na-err").textContent="";
+  const label = $("na-label").value.trim() || null;
+  const max_devices = parseInt($("na-max").value)||1;
+  const exp = $("na-exp").value ? $("na-exp").value+"T23:59:59Z" : null;
+  const { data, error } = await sb.from("accounts").insert({label,max_devices,expires_at:exp}).select().single();
+  if(error){ $("na-err").textContent=error.message; return; }
+  $("na-label").value=""; $("na-exp").value=""; $("na-max").value="1";
+  alert("Account created.\nActivation code: "+data.activation_code);
+  loadAccounts();
+}
+async function saveAccount(id){
+  const max_devices = parseInt($("max-"+id).value)||1;
+  const v = $("exp-"+id).value;
+  const expires_at = v ? v+"T23:59:59Z" : null;
+  const { error } = await sb.from("accounts").update({max_devices,expires_at}).eq("id",id);
+  if(error) alert(error.message); else loadAccounts();
+}
+async function toggleAccount(id, isActive){
+  const { error } = await sb.from("accounts").update({is_active:!isActive}).eq("id",id);
+  if(error) alert(error.message); else loadAccounts();
+}
+async function deleteAccount(id){
+  if(!confirm("Delete this account and all its devices?")) return;
+  const { error } = await sb.from("accounts").delete().eq("id",id);
+  if(error) alert(error.message); else loadAccounts();
+}
+async function revokeDevice(id){
+  if(!confirm("Revoke this device? It will need to re-activate.")) return;
+  const { error } = await sb.from("devices").delete().eq("id",id);
+  if(error) alert(error.message); else loadAccounts();
+}
+
+/* ---------- Channels ---------- */
+async function loadChannels(){
+  // Page past PostgREST's 1000-row response cap so ALL channels load.
+  let all = [], from = 0; const page = 1000;
+  while(true){
+    const { data, error } = await sb.from("channels").select("*")
+      .order("number",{ascending:true}).range(from, from + page - 1);
+    if(error){ alert("Load channels: "+error.message); return; }
+    all = all.concat(data||[]);
+    if(!data || data.length < page) break;
+    from += page;
+  }
+  CHANNELS = all;
+  const cats = [...new Set(CHANNELS.flatMap(c=>splitCats(c.category)))].sort((a,b)=>a.localeCompare(b));
+  populateCategories(cats);
+  $("cats-list").innerHTML = cats.map(c=>`<option value="${esc(c)}">`).join("");
+  const fc = $("f-cat"); const cur = fc.value;
+  fc.innerHTML = '<option value="">All categories</option>' + cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if([...fc.options].some(o=>o.value===cur)) fc.value = cur;
+  const ids = new Set(CHANNELS.map(c=>c.id));
+  [...SELECTED].forEach(id => { if(!ids.has(id)) SELECTED.delete(id); });
+  renderChannels();
+}
+function getFiltered(){
+  const q = ($("f-search").value||"").trim().toLowerCase();
+  const cat = $("f-cat").value, st = $("f-status").value;
+  return CHANNELS.filter(c => {
+    if(q && !((c.name||"").toLowerCase().includes(q) || (c.category||"").toLowerCase().includes(q))) return false;
+    if(cat && !splitCats(c.category).includes(cat)) return false;
+    if(st==="active" && !c.is_active) return false;
+    if(st==="inactive" && c.is_active) return false;
+    return true;
+  });
+}
+function clearFilters(){ $("f-search").value=""; $("f-cat").value=""; $("f-status").value=""; renderChannels(); }
+function renderChannels(){
+  const rows = getFiltered();
+  const live = CHANNELS.filter(c=>c.is_active).length;
+  $("ch-summary").textContent = rows.length !== CHANNELS.length
+    ? `Showing ${rows.length} of ${CHANNELS.length} channels (${live} active total)`
+    : `${CHANNELS.length} channels — ${live} active, ${CHANNELS.length-live} inactive`;
+  const tb = $("channels-tbl").querySelector("tbody"); tb.innerHTML="";
+  rows.forEach(c => {
+    const tr = document.createElement("tr");
+    if(SELECTED.has(c.id)) tr.className = "selrow";
+    tr.innerHTML = `
+      <td><input type="checkbox" ${SELECTED.has(c.id)?'checked':''} onchange="toggleSelect('${c.id}',this)"></td>
+      <td>${c.number??''}</td>
+      <td>${esc(c.name)}</td>
+      <td>${esc(c.category)}</td>
+      <td>${c.is_active? '<span class="pill ok">Active</span>':'<span class="pill bad">Off</span>'}</td>
+      <td class="row-actions">
+        <button onclick="openEdit('${c.id}')">Edit</button>
+        <button onclick="toggleChannel('${c.id}', ${c.is_active})">${c.is_active?'Disable':'Enable'}</button>
+        <button class="danger" onclick="deleteChannel('${c.id}')">Delete</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+  $("sel-all").checked = rows.length>0 && rows.every(c=>SELECTED.has(c.id));
+  renderBulkBar();
+}
+function renderBulkBar(){
+  $("bulk-bar").classList.toggle("hide", SELECTED.size===0);
+  $("bulk-count").textContent = `${SELECTED.size} selected`;
+}
+function toggleSelect(id, cb){
+  if(cb.checked) SELECTED.add(id); else SELECTED.delete(id);
+  cb.closest("tr").classList.toggle("selrow", cb.checked);
+  $("sel-all").checked = CHANNELS.length>0 && SELECTED.size===CHANNELS.length;
+  renderBulkBar();
+}
+function toggleSelectAll(checked){
+  const rows = getFiltered();
+  if(checked) rows.forEach(c=>SELECTED.add(c.id)); else rows.forEach(c=>SELECTED.delete(c.id));
+  renderChannels();
+}
+function clearSelection(){ SELECTED.clear(); renderChannels(); }
+
+async function bulkSetActive(v){
+  if(!SELECTED.size) return;
+  const { error } = await sb.from("channels").update({is_active:v}).in("id",[...SELECTED]);
+  if(error) alert(error.message); else loadChannels();
+}
+async function bulkSetCategory(){
+  const cat = $("bulk-cat").value.trim();
+  if(!cat){ alert("Enter or pick a category first."); return; }
+  if(!SELECTED.size) return;
+  const { error } = await sb.from("channels").update({category:cat}).in("id",[...SELECTED]);
+  if(error) alert(error.message); else { $("bulk-cat").value=""; loadChannels(); }
+}
+// Append a category to each selected channel without dropping its existing ones.
+async function bulkAddCategory(){
+  const cat = $("bulk-cat").value.trim();
+  if(!cat){ alert("Enter or pick a category first."); return; }
+  if(!SELECTED.size) return;
+  const targets = CHANNELS.filter(c=>SELECTED.has(c.id));
+  for(const c of targets){
+    const cats = splitCats(c.category);
+    if(cats.includes(cat)) continue;
+    cats.push(cat);
+    const { error } = await sb.from("channels").update({category:cats.join(';')}).eq("id",c.id);
+    if(error){ alert(error.message); return; }
+  }
+  $("bulk-cat").value=""; loadChannels();
+}
+async function bulkDelete(){
+  if(!SELECTED.size) return;
+  if(!confirm(`Delete ${SELECTED.size} selected channels?`)) return;
+  const { error } = await sb.from("channels").delete().in("id",[...SELECTED]);
+  if(error) alert(error.message); else { SELECTED.clear(); loadChannels(); }
+}
+
+/* single edit */
+let edSelCats = new Set();
+function allCategories(){
+  return [...new Set([...CHANNELS.flatMap(c=>splitCats(c.category)), ...edSelCats])]
+    .sort((a,b)=>a.localeCompare(b));
+}
+function renderEdCats(){
+  $("ed-cats").innerHTML = allCategories().map(c =>
+    `<span class="catchip${edSelCats.has(c)?' sel':''}" data-cat="${esc(c)}">${esc(c)}</span>`).join("");
+}
+function onEdCatClick(e){
+  const chip = e.target.closest(".catchip"); if(!chip) return;
+  const c = chip.dataset.cat;
+  if(edSelCats.has(c)) edSelCats.delete(c); else edSelCats.add(c);
+  renderEdCats();
+}
+function addEdCat(){
+  splitCats($("ed-newcat").value).forEach(c => edSelCats.add(c));
+  $("ed-newcat").value=""; renderEdCats();
+}
+function openEdit(id){
+  const c = CHANNELS.find(x=>x.id===id); if(!c) return;
+  editId = id;
+  $("ed-name").value=c.name||""; $("ed-url").value=c.stream_url||"";
+  edSelCats = new Set(splitCats(c.category)); $("ed-newcat").value=""; renderEdCats();
+  $("ed-logo").value=c.logo_url||"";
+  $("ed-number").value=c.number??""; $("ed-err").textContent="";
+  $("edit-modal").classList.remove("hide");
+}
+function closeEdit(){ $("edit-modal").classList.add("hide"); editId=null; }
+async function saveEdit(){
+  if(!editId) return;
+  const name=$("ed-name").value.trim(), stream_url=$("ed-url").value.trim();
+  if(!name||!stream_url){ $("ed-err").textContent="Name and Stream URL are required."; return; }
+  const upd = { name, stream_url, category:[...edSelCats].join(';')||"General", logo_url:$("ed-logo").value.trim()||null };
+  const num = parseInt($("ed-number").value); if(!isNaN(num)) upd.number = num;
+  const { error } = await sb.from("channels").update(upd).eq("id",editId);
+  if(error){ $("ed-err").textContent=error.message; return; }
+  closeEdit(); loadChannels();
+}
+function populateCategories(cats){
+  const sel = $("nc-cat"); const current = sel.value;
+  sel.innerHTML = "";
+  cats.forEach(c => { const o=document.createElement("option"); o.value=c; o.textContent=c; sel.appendChild(o); });
+  const o=document.createElement("option"); o.value="__new__"; o.textContent="+ Add new category…"; sel.appendChild(o);
+  if([...sel.options].some(x=>x.value===current)) sel.value=current;
+  onCatChange();
+}
+function onCatChange(){ $("nc-newcat-wrap").classList.toggle("hide", $("nc-cat").value!=="__new__"); }
+function selectedCategory(){
+  return $("nc-cat").value==="__new__" ? $("nc-newcat").value.trim() : $("nc-cat").value;
+}
+async function createChannel(){
+  $("nc-err").textContent="";
+  const name=$("nc-name").value.trim(), stream_url=$("nc-url").value.trim();
+  const category=selectedCategory()||"General", logo_url=$("nc-logo").value.trim()||null;
+  if(!name||!stream_url){ $("nc-err").textContent="Name and Stream URL are required."; return; }
+  if($("nc-cat").value==="__new__" && !category){ $("nc-err").textContent="Enter the new category name."; return; }
+  const { error } = await sb.from("channels").insert({name,stream_url,category,logo_url,content_type:"live",is_active:true});
+  if(error){ $("nc-err").textContent=error.message; return; }
+  $("nc-name").value=$("nc-url").value=$("nc-logo").value=$("nc-newcat").value="";
+  await loadChannels();
+  if([...$("nc-cat").options].some(o=>o.value===category)){ $("nc-cat").value=category; onCatChange(); }
+}
+async function toggleChannel(id, isActive){
+  const { error } = await sb.from("channels").update({is_active:!isActive}).eq("id",id);
+  if(error) alert(error.message); else loadChannels();
+}
+async function deleteChannel(id){
+  if(!confirm("Delete this channel?")) return;
+  const { error } = await sb.from("channels").delete().eq("id",id);
+  if(error) alert(error.message); else loadChannels();
+}
+
+/* ---------- Stream health check ---------- */
+async function runCheck(){
+  $("rc-status").textContent = "Starting…";
+  try {
+    const { data, error } = await sb.functions.invoke("run-check", { method: "POST" });
+    if(error){ $("rc-status").textContent = "Error: " + (error.message || error); return; }
+    $("rc-status").textContent = data && data.ok ? data.message : ("Error: " + ((data && data.error) || "failed"));
+  } catch(e){ $("rc-status").textContent = "Error: " + e.message; }
+}
+
+/* ---------- YouTube live channel ---------- */
+let ytRef = null;
+function ytDeriveName(raw){
+  const m = raw.match(/@([A-Za-z0-9_.\-]+)/) || raw.match(/\/([A-Za-z0-9_.\-]+)\/?$/);
+  return m ? m[1] : "YouTube channel";
+}
+async function ytFetch(){
+  const raw = $("yt-url").value.trim();
+  if(!raw){ $("yt-err").textContent = "Enter a YouTube channel URL or @handle."; return; }
+  ytRef = raw; $("yt-err").textContent = "Fetching…";
+  try {
+    const r = await fetch(SUPABASE_URL + "/functions/v1/yt?c=" + encodeURIComponent(raw),
+      { headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY } });
+    const d = await r.json();
+    $("yt-err").textContent = "";
+    $("yt-name").value = d.name || ytDeriveName(raw);
+    if(d.logo){ $("yt-logo").src = d.logo; } else { $("yt-logo").removeAttribute("src"); }
+    $("yt-livestate").textContent = d.live ? "● live now" : "○ not live right now";
+    $("yt-livestate").style.color = d.live ? "#34d399" : "#aab3c5";
+    $("yt-preview").classList.remove("hide");
+  } catch(e){ $("yt-err").textContent = "Fetch failed: " + e.message; }
+}
+async function ytAdd(){
+  const name = $("yt-name").value.trim();
+  if(!ytRef){ $("yt-err").textContent = "Fetch a channel first."; return; }
+  if(!name){ $("yt-err").textContent = "Enter a name."; return; }
+  const logo = $("yt-logo").getAttribute("src") || null;
+  const maxNum = CHANNELS.reduce((m,c)=>Math.max(m, c.number||0), 0);
+  const { error } = await sb.from("channels").insert({
+    name, stream_url: "yt:" + ytRef, logo_url: logo,
+    category: "Featured", content_type: "live", is_active: true,
+    number: maxNum + 1, sort_order: maxNum + 1,
+  });
+  if(error){ $("yt-err").textContent = error.message; return; }
+  $("yt-url").value = ""; $("yt-name").value = ""; $("yt-preview").classList.add("hide"); ytRef = null;
+  loadChannels();
+}
+
+/* ---------- Bulk import (M3U) ---------- */
+function parseM3U(text){
+  const lines = (text||"").split(/\r?\n/);
+  const out = []; let pending = null, group = null;
+  for(const raw of lines){
+    const line = raw.trim();
+    if(!line) continue;
+    if(/^#EXTINF/i.test(line)){
+      const attrs = {}; const re = /([\w-]+)="([^"]*)"/g; let m;
+      while((m = re.exec(line))) attrs[m[1]] = m[2];
+      // name = text after the comma that ends the attributes (after the last quote)
+      let q = line.lastIndexOf('"'); let c = line.indexOf(',', q >= 0 ? q : 0);
+      const name = c >= 0 ? line.slice(c+1).trim() : "";
+      pending = { name, logo_url: attrs['tvg-logo']||null, category: attrs['group-title']||null, tvg_id: attrs['tvg-id']||"" };
+    } else if(/^#EXTGRP/i.test(line)){
+      group = line.slice(line.indexOf(':')+1).trim();
+    } else if(line.startsWith('#')){ /* ignore other directives */ }
+    else if(pending){
+      pending.stream_url = line;
+      if(!pending.category && group) pending.category = group;
+      out.push(pending); pending = null; group = null;
+    }
+  }
+  return out;
+}
+async function loadFile(input){
+  const f = input.files && input.files[0]; if(!f) return;
+  $("bi-text").value = await f.text();
+  $("bi-status").textContent = `Loaded ${f.name} — click Import.`;
+}
+async function fetchUrl(){
+  const url = $("bi-url").value.trim(); if(!url) return;
+  $("bi-status").textContent = "Fetching…";
+  try { const r = await fetch(url); $("bi-text").value = await r.text(); $("bi-status").textContent = "Fetched — click Import."; }
+  catch(e){ $("bi-status").textContent = "Fetch blocked by the server (CORS). Download it and use the file/paste box."; }
+}
+async function bulkImport(){
+  const defcat = $("bi-defcat").value.trim() || "Imported";
+  let rows = parseM3U($("bi-text").value).filter(r => r.stream_url);
+  if(!rows.length){ $("bi-status").textContent = "No channels found in the input."; return; }
+  rows.forEach(r => { if(!r.category) r.category = defcat; });
+  let dupSkipped = 0;
+  if($("bi-skipdup").checked){
+    const { data:existing } = await sb.from("channels").select("stream_url");
+    const set = new Set((existing||[]).map(c => c.stream_url));
+    const before = rows.length;
+    rows = rows.filter(r => !set.has(r.stream_url));
+    dupSkipped = before - rows.length;
+  }
+  if(!rows.length){ $("bi-status").textContent = `Nothing to import (${dupSkipped} duplicates skipped).`; return; }
+  const { data:maxRow } = await sb.from("channels").select("sort_order").order("sort_order",{ascending:false}).limit(1).maybeSingle();
+  let base = (maxRow && maxRow.sort_order) || 0;
+  const payload = rows.map((r,i) => ({
+    name: r.name || "Channel", stream_url: r.stream_url, logo_url: r.logo_url,
+    category: r.category, tvg_id: r.tvg_id || "", content_type: "live", is_active: true,
+    number: base+i+1, sort_order: base+i+1,
+  }));
+  let done = 0;
+  for(let i=0;i<payload.length;i+=200){
+    const chunk = payload.slice(i, i+200);
+    const { error } = await sb.from("channels").insert(chunk);
+    if(error){ $("bi-status").textContent = "Error: "+error.message; return; }
+    done += chunk.length; $("bi-status").textContent = `Importing ${done}/${payload.length}…`;
+  }
+  $("bi-status").textContent = `Done — imported ${payload.length}${dupSkipped?` (${dupSkipped} duplicates skipped)`:""}.`;
+  $("bi-text").value = ""; $("bi-url").value = "";
+  loadChannels();
+}
+
+init();
+</script>
+</body>
+</html>
