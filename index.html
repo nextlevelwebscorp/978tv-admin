@@ -647,12 +647,19 @@ function ytDeriveName(raw){
   const m = raw.match(/@([A-Za-z0-9_.\-]+)/) || raw.match(/\/([A-Za-z0-9_.\-]+)\/?$/);
   return m ? m[1] : "YouTube channel";
 }
+// Store a clean ref: prefer the @handle, else strip ?share params / trailing slash.
+function ytNormalize(raw){
+  raw = (raw||"").trim();
+  const m = raw.match(/@[A-Za-z0-9_.\-]+/);
+  if(m) return m[0];
+  return raw.split('?')[0].split('#')[0].replace(/\/+$/,'');
+}
 async function ytFetch(){
   const raw = $("yt-url").value.trim();
   if(!raw){ $("yt-err").textContent = "Enter a YouTube channel URL or @handle."; return; }
-  ytRef = raw; $("yt-err").textContent = "Fetching…";
+  ytRef = ytNormalize(raw); $("yt-err").textContent = "Fetching…";
   try {
-    const r = await fetch(SUPABASE_URL + "/functions/v1/yt?c=" + encodeURIComponent(raw),
+    const r = await fetch(SUPABASE_URL + "/functions/v1/yt?c=" + encodeURIComponent(ytRef),
       { headers: { apikey: PUBLISHABLE_KEY, Authorization: "Bearer " + PUBLISHABLE_KEY } });
     const d = await r.json();
     $("yt-err").textContent = "";
